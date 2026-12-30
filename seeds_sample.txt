@@ -1,0 +1,32 @@
+# Frequently impersonated brands (one domain per line, # for comments)
+paypal.com
+google.com
+microsoft.com
+apple.com
+amazon.com
+facebook.com
+instagram.com
+netflix.com
+linkedin.com
+outlook.com
+dropbox.com
+adobe.com
+dhl.com
+fedex.com
+wellsfargo.com
+chase.com
+bankofamerica.com
+coinbase.com
+binance.com
+steamcommunity.com
+whatsapp.com
+docusign.com
+yahoo.com
+ebay.com
+spotify.com
+# Malaysian targets
+maybank2u.com.my
+cimbclicks.com.my
+pbebank.com
+shopee.com.my
+lazada.com.my

@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhishGuard</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b1520'/><path d='M16 6 8 9v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V9z' fill='none' stroke='%233ec5ff' stroke-width='2.4' stroke-linejoin='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Layout: a dark security-operations console, committed to one look. Hero scanner over a live
+     threat-map canvas, then a scan stage, then the report: verdict, risk gauge and the brand it imitates. */
+  :root {
+    --void: #060b12;        /* page */
+    --deck: #0b1520;        /* panels */
+    --deck-2: #0f1c2a;      /* raised / tiles */
+    --line: #1c2c3d;        /* borders */
+    --line-2: #132232;      /* inner dividers, tracks */
+    --ink: #e6eef6;
+    --ink-2: #9fb2c4;
+    --ink-3: #66788b;
+    --signal: #3ec5ff;      /* accent */
+    --signal-ink: #031522;
+    --threat: #ff4d5e;
+    --caution: #ffb547;
+    --clear: #3ddc97;
+    --f-display: "IBM Plex Sans Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+    --f-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --f-mono: "IBM Plex Mono", ui-monospace, Consolas, "Courier New", monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { margin: 0; background: var(--void); color: var(--ink); font: 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+  h1, h2, h3 { font-family: var(--f-display); font-weight: 600; margin: 0; text-wrap: balance; }
+  code, .mono { font-family: var(--f-mono); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .label { font: 600 11px/1.2 var(--f-body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .threat-c { color: var(--threat); } .clear-c { color: var(--clear); } .caution-c { color: var(--caution); } .info-c { color: var(--ink-3); }
+
+  /* top bar */
+  .topbar { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--void) 82%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .topbar .wrap { display: flex; align-items: center; gap: 28px; height: 58px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+  .brand svg { width: 28px; height: 28px; flex: none; }
+  .brand b { font: 700 19px/1 var(--f-display); letter-spacing: 0.02em; }
+  .nav { display: flex; gap: 22px; }
+  .nav a { color: var(--ink-2); text-decoration: none; font-size: 14px; font-weight: 500; }
+  .nav a:hover { color: var(--ink); }
+  .status { margin-left: auto; display: flex; align-items: center; gap: 8px; font: 12px var(--f-mono); color: var(--ink-2); white-space: nowrap; }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--clear); box-shadow: 0 0 10px var(--clear); animation: blink 2.4s ease-in-out infinite; }
+  .status.off i { background: var(--threat); box-shadow: 0 0 10px var(--threat); }
+  @keyframes blink { 50% { opacity: .35; } }
+  kbd { font: 11px var(--f-mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; color: var(--ink-2); }
+
+  /* hero */
+  .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                 background: radial-gradient(ellipse 70% 90% at 50% 0%, transparent 0%, var(--void) 100%); }
+  .hero .wrap { position: relative; z-index: 1; padding-block: 64px 44px; display: grid; gap: 22px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 10px; font: 500 12px var(--f-mono); color: var(--signal); letter-spacing: 0.06em; }
+  .eyebrow::before { content: ""; width: 26px; height: 1px; background: var(--signal); }
+  .hero h1 { font-size: clamp(36px, 6vw, 68px); line-height: 1.02; letter-spacing: -0.015em; font-weight: 700; max-width: 16ch; }
+  .hero h1 span { color: var(--signal); }
+  .hero p.lede { margin: 0; color: var(--ink-2); font-size: 17px; max-width: 62ch; }
+
+  .scanbox { display: flex; align-items: center; gap: 6px; background: var(--deck); border: 1px solid var(--line); border-radius: 10px; padding: 6px; max-width: 860px;
+             box-shadow: 0 0 0 1px rgba(62,197,255,0.06), 0 20px 50px -20px rgba(0,0,0,0.9); transition: box-shadow .2s, border-color .2s; }
+  .scanbox:focus-within { border-color: var(--signal); box-shadow: 0 0 0 4px rgba(62,197,255,0.15), 0 0 40px -6px rgba(62,197,255,0.45); }
+  .scanbox > svg { width: 20px; height: 20px; margin-left: 12px; color: var(--ink-3); flex: none; }
+  .scanbox input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 16px var(--f-mono); padding: 14px 8px; }
+  .scanbox input::placeholder { color: var(--ink-3); }
+  .scanbox input:focus { outline: none; }
+  .scanbox kbd { margin-right: 6px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 7px; cursor: pointer;
+         background: var(--signal); color: var(--signal-ink); font: 700 15px/1 var(--f-display); letter-spacing: 0.04em; text-transform: uppercase; padding: 15px 26px; white-space: nowrap; }
+  .btn:hover { filter: brightness(1.1); box-shadow: 0 0 24px -4px var(--signal); }
+  .btn[disabled] { cursor: progress; opacity: .85; }
+  .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .samples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 860px; }
+  .sample { display: grid; gap: 3px; text-align: left; background: rgba(15,28,42,0.75); border: 1px solid var(--line); border-radius: 7px; padding: 9px 12px; cursor: pointer; color: var(--ink); min-width: 0; transition: border-color .15s, transform .15s; }
+  .sample:hover { border-color: var(--signal); transform: translateY(-1px); }
+  .sample b { font: 600 11px/1.2 var(--f-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+  .sample b.t { color: var(--threat); } .sample b.c { color: var(--clear); }
+  .sample code { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+  .error { color: var(--threat); font-size: 14px; min-height: 1px; }
+
+  main { padding-block: 36px 64px; display: grid; gap: 30px; }
+  main > section { min-width: 0; }
+  .panel { background: var(--deck); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+  .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+  .panel-head h2 { font-size: 18px; }
+  .panel-body { padding: 20px 22px; }
+  .section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .section-head h2 { font-size: 24px; }
+  .section-head p { margin: 4px 0 0; color: var(--ink-2); }
+  .report-grid { display: grid; gap: 18px; }
+
+  /* scan stage */
+  .stage { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0; overflow: hidden; }
+  .stage-radar { border-right: 1px solid var(--line); display: grid; place-items: center; padding: 26px; gap: 14px; align-content: center;
+                 background: radial-gradient(circle at center, rgba(62,197,255,0.07), transparent 70%); }
+  .radar { position: relative; width: 140px; height: 140px; border-radius: 50%; border: 1px solid rgba(62,197,255,0.5); overflow: hidden;
+           background:
+             radial-gradient(circle, transparent 0 32%, rgba(62,197,255,0.25) 32.5% 33%, transparent 33.5% 65%, rgba(62,197,255,0.25) 65.5% 66%, transparent 66.5%),
+             linear-gradient(transparent 49.6%, rgba(62,197,255,0.22) 49.6% 50.4%, transparent 50.4%),
+             linear-gradient(90deg, transparent 49.6%, rgba(62,197,255,0.22) 49.6% 50.4%, transparent 50.4%); }
+  .radar .sweep { position: absolute; inset: 0; border-radius: 50%; animation: spin 1.6s linear infinite;
+                  background: conic-gradient(from 0deg, transparent 0 280deg, rgba(62,197,255,0.65) 360deg); }
+  .radar .blip { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--threat); box-shadow: 0 0 12px var(--threat); opacity: 0; }
+  .radar .blip.on { animation: blipin 1.6s ease-out infinite; }
+  @keyframes blipin { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: 1; transform: scale(1.3); } 100% { opacity: .25; transform: scale(1); } }
+  .stage-pct { font: 600 30px/1 var(--f-mono); color: var(--signal); font-variant-numeric: tabular-nums; }
+  .stage-main { padding: 22px 24px; display: grid; gap: 16px; min-width: 0; }
+  .strip { font: 17px/1.6 var(--f-mono); background: var(--void); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-wrap: anywhere; position: relative; }
+  .strip span { color: var(--ink-3); transition: color .15s, background .15s; border-radius: 2px; }
+  .strip span.seen { color: var(--ink); }
+  .strip span.cur { background: var(--signal); color: var(--signal-ink); box-shadow: 0 0 14px var(--signal); }
+  .strip span.hit { color: #fff; background: var(--threat); box-shadow: 0 0 14px var(--threat); }
+  .progress { height: 3px; border-radius: 99px; background: var(--line-2); overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--signal), #9be3ff); box-shadow: 0 0 12px var(--signal); transition: width .45s ease; }
+  .checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .checks li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 11px 12px; border: 1px solid var(--line-2); border-radius: 8px; color: var(--ink-3); transition: border-color .25s, color .25s, background .25s; }
+  .checks .ic { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); margin-top: 2px; position: relative; }
+  .checks li.run { color: var(--ink); border-color: var(--signal); background: rgba(62,197,255,0.05); }
+  .checks li.run .ic { border-color: var(--signal); border-right-color: transparent; animation: spin .7s linear infinite; }
+  .checks li.done { color: var(--ink); }
+  .checks li.done .ic { border: 0; background: var(--clear); animation: pop .25s ease-out; }
+  .checks li.done.flag .ic { background: var(--threat); }
+  .checks li.done .ic::after { content: ""; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: solid var(--deck); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .checks li.done.flag .ic::after { content: "!"; inset: 0; left: 0; top: 0; width: auto; height: auto; border: 0; transform: none;
+                                    font: 800 11px/16px var(--f-body); color: var(--deck); text-align: center; }
+  .checks .t { font-weight: 600; font-size: 14px; }
+  .checks .d { display: block; font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; font-weight: 400; }
+  .checks .ms { font: 11.5px var(--f-mono); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  @keyframes pop { from { transform: scale(.3); } to { transform: scale(1); } }
+  .log { margin: 0; font: 12.5px/1.7 var(--f-mono); color: var(--ink-2); background: var(--void); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; min-height: 96px; max-height: 150px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .log .ts { color: var(--ink-3); } .log .ok { color: var(--clear); } .log .bad { color: var(--threat); } .log .k { color: var(--signal); }
+  .log .caret { display: inline-block; width: 8px; height: 14px; background: var(--signal); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+
+  /* verdict */
+  .verdict { display: grid; grid-template-columns: 250px minmax(0, 1fr) minmax(0, 280px); align-items: stretch; overflow: hidden; position: relative; }
+  .verdict::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 50% 120% at 0% 50%, var(--glow, transparent), transparent 70%); opacity: .5; }
+  .verdict.threat { --sev: var(--threat); --glow: rgba(255,77,94,0.22); border-color: rgba(255,77,94,0.55); }
+  .verdict.caution { --sev: var(--caution); --glow: rgba(255,181,71,0.18); border-color: rgba(255,181,71,0.5); }
+  .verdict.clear { --sev: var(--clear); --glow: rgba(61,220,151,0.16); border-color: rgba(61,220,151,0.45); }
+  .gauge { padding: 20px 10px 14px 22px; display: grid; justify-items: center; align-content: center; position: relative; }
+  .gauge svg { width: 100%; max-width: 220px; overflow: visible; }
+  .gauge .track { fill: none; stroke: var(--line-2); stroke-width: 14; stroke-linecap: round; }
+  .gauge .zone { fill: none; stroke-width: 3; stroke-linecap: butt; opacity: .7; }
+  .gauge .value { fill: none; stroke: var(--sev); stroke-width: 14; stroke-linecap: round; filter: drop-shadow(0 0 8px var(--sev)); transition: stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1); }
+  .gauge .needle { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; transform-origin: 100px 100px; transition: transform 1.1s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 4px var(--ink)); }
+  .gauge .tick { fill: var(--ink-3); font: 10px var(--f-mono); }
+  .gauge .num { font: 700 40px/1 var(--f-display); fill: var(--ink); font-variant-numeric: tabular-nums; }
+  .gauge .cap { position: absolute; bottom: 12px; font: 600 10.5px var(--f-body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); }
+  .v-main { padding: 24px 22px; display: grid; gap: 10px; align-content: center; border-left: 1px solid var(--line); position: relative; }
+  .v-state { display: flex; align-items: center; gap: 12px; color: var(--sev); font: 700 clamp(26px, 3.6vw, 38px)/1.05 var(--f-display); text-transform: uppercase; letter-spacing: 0.02em; }
+  .v-state svg { width: 34px; height: 34px; flex: none; filter: drop-shadow(0 0 10px var(--sev)); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font: 600 11.5px/1 var(--f-body); letter-spacing: 0.06em; text-transform: uppercase; padding: 6px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--ink-2); background: var(--deck-2); }
+  .chip.sev { color: var(--sev); border-color: var(--sev); background: color-mix(in srgb, var(--sev) 12%, transparent); }
+  .v-explain { margin: 0; font-size: 16px; color: var(--ink); max-width: 60ch; }
+  .v-url { font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; }
+  .v-target { border-left: 1px solid var(--line); padding: 24px 22px; display: grid; gap: 8px; align-content: center; background: var(--deck-2); position: relative; }
+  .v-target .who { font: 700 26px/1.1 var(--f-display); overflow-wrap: anywhere; }
+  .v-target .sub { color: var(--ink-2); font-size: 13.5px; }
+  .v-target .ms { font: 12px var(--f-mono); color: var(--ink-3); }
+
+  .reveal > * { animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
+  .reveal > *:nth-child(2) { animation-delay: .12s; }
+  .reveal > *:nth-child(3) { animation-delay: .24s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  .alarm { position: fixed; inset: 0; pointer-events: none; z-index: 40; opacity: 0;
+           background: radial-gradient(ellipse at center, transparent 45%, var(--alarm, transparent) 100%); }
+  .alarm.go { animation: alarm 1.6s ease-out; }
+  @keyframes alarm { 0% { opacity: 0; } 12% { opacity: 1; } 30% { opacity: .35; } 45% { opacity: .9; } 100% { opacity: 0; } }
+
+  /* history */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font: 600 11px/1.2 var(--f-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); padding: 12px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 12px 16px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--f-mono); white-space: nowrap; }
+  td code { overflow-wrap: anywhere; color: var(--ink-2); }
+  td.when { color: var(--ink-3); font: 12.5px var(--f-mono); white-space: nowrap; }
+  .history tbody tr { cursor: pointer; transition: background .15s; }
+  .history tbody tr:hover, .history tbody tr:focus-visible { background: var(--deck-2); }
+  .history tbody tr.new { animation: rise .4s ease-out both; }
+  .risk { display: inline-flex; align-items: center; gap: 8px; }
+  .risk i { display: block; width: 46px; height: 4px; border-radius: 99px; background: var(--line-2); overflow: hidden; }
+  .risk i b { display: block; height: 100%; background: var(--c); box-shadow: 0 0 6px var(--c); }
+  .pill { font: 700 10.5px/1 var(--f-body); letter-spacing: 0.1em; text-transform: uppercase; padding: 5px 8px; border-radius: 99px; white-space: nowrap; border: 1px solid currentColor; }
+  .pill.threat { color: var(--threat); } .pill.clear { color: var(--clear); } .pill.caution { color: var(--caution); }
+  .empty { color: var(--ink-3); padding: 18px 22px; font-size: 14px; }
+  .linkbtn { background: none; border: 0; color: var(--signal); font: 500 13px var(--f-body); cursor: pointer; padding: 0; }
+
+  footer { border-top: 1px solid var(--line); padding-block: 22px 32px; color: var(--ink-3); font-size: 13px; }
+
+  @media (max-width: 980px) {
+    .verdict { grid-template-columns: 220px minmax(0, 1fr); }
+    .v-target { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+  }
+  @media (max-width: 760px) {
+    .nav { display: none; }
+    .samples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stage { grid-template-columns: minmax(0, 1fr); }
+    .stage-radar { border-right: 0; border-bottom: 1px solid var(--line); grid-template-columns: auto auto; padding: 18px; }
+    .radar { width: 96px; height: 96px; }
+    .checks { grid-template-columns: minmax(0, 1fr); }
+    .verdict { grid-template-columns: minmax(0, 1fr); }
+    .v-main { border-left: 0; border-top: 1px solid var(--line); }
+    .gauge { padding: 20px 20px 26px; }
+  }
+  @media (max-width: 520px) {
+    .hero .wrap { padding-block: 40px 32px; }
+    .scanbox { flex-wrap: wrap; }
+    .scanbox > svg, .scanbox kbd { display: none; }
+    .scanbox input { flex-basis: 100%; }
+    .scanbox .btn { flex: 1; }
+    .samples { grid-template-columns: minmax(0, 1fr); }
+    .status span { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="alarm" id="alarm" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#scan" aria-label="PhishGuard home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0f1c2a" stroke="#1c2c3d"/><path d="M16 6 8 9v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V9z" fill="none" stroke="#3ec5ff" stroke-width="2.4" stroke-linejoin="round"/><path d="m12.5 16 2.5 2.5 4.5-5" fill="none" stroke="#e6eef6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <b>PhishGuard</b>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#scan">Scanner</a>
+      <a href="#report">Report</a>
+      <a href="#history">History</a>
+    </nav>
+    <div class="status" id="status"><i></i><span>Engine online</span></div>
+  </div>
+</header>
+
+<section class="hero" id="scan">
+  <canvas id="net" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <span class="eyebrow">PHISHING URL FORENSICS</span>
+    <h1>Every fake link has a tell. <span>PhishGuard finds it.</span></h1>
+    <p class="lede">Paste any link. PhishGuard compares it character by character with the brands it protects and shows exactly where the trick is: a swapped letter, a Cyrillic look-alike, a hidden <code>@</code>, or a fake subdomain.</p>
+    <form id="form" class="scanbox" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+      <input id="url" type="text" inputmode="url" placeholder="Paste a suspicious link…" autocomplete="off" spellcheck="false" aria-label="URL to scan">
+      <kbd title="Press / to focus">/</kbd>
+      <button id="go" class="btn" type="submit">Scan</button>
+    </form>
+    <div class="error" id="error" role="alert"></div>
+    <div class="samples" id="samples" aria-label="Sample links"></div>
+  </div>
+</section>
+
+<main class="wrap">
+  <section id="report" aria-live="polite">
+    <div class="section-head">
+      <div>
+        <h2>Scan report</h2>
+        <p id="report-sub">Example report for a sample link. Scan your own link above.</p>
+      </div>
+    </div>
+
+    <div class="panel stage" id="stage" hidden>
+      <div class="stage-radar">
+        <div class="radar" aria-hidden="true"><div class="sweep"></div><i class="blip" id="blip" style="left:64%;top:28%"></i></div>
+        <div class="stage-pct" id="stage-pct">0%</div>
+      </div>
+      <div class="stage-main">
+        <div class="label">Inspecting every character</div>
+        <div class="strip" id="strip"></div>
+        <div class="progress" aria-hidden="true"><i id="stage-bar"></i></div>
+        <ol class="checks" id="checks"></ol>
+        <pre class="log" id="log"></pre>
+      </div>
+    </div>
+
+    <div class="report-grid" id="result">
+      <div class="panel verdict" id="verdict">
+        <div class="gauge">
+          <svg viewBox="0 0 200 128" aria-hidden="true">
+            <path class="track" d="M 20 100 A 80 80 0 0 1 180 100"/>
+            <!-- zones on radius 92 match the verdict thresholds: clear < 30, caution 30–50, phishing ≥ 50 -->
+            <path class="zone" stroke="var(--clear)" d="M 8 100 A 92 92 0 0 1 43.6 27.3" />
+            <path class="zone" stroke="var(--caution)" d="M 48.3 23.9 A 92 92 0 0 1 97.1 8" />
+            <path class="zone" stroke="var(--threat)" d="M 102.9 8 A 92 92 0 0 1 192 100" />
+            <path class="value" id="g-value" d="M 20 100 A 80 80 0 0 1 180 100" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+            <line class="needle" id="g-needle" x1="100" y1="40" x2="100" y2="26" style="transform: rotate(-90deg)"/>
+            <text class="tick" x="14" y="118">0</text><text class="tick" x="94" y="0">50</text><text class="tick" x="172" y="118">100</text>
+            <text class="num" id="g-num" x="100" y="90" text-anchor="middle">0</text>
+          </svg>
+          <span class="cap">Risk score</span>
+        </div>
+        <div class="v-main">
+          <div class="v-state" id="v-state"></div>
+          <div class="chips" id="v-chips"></div>
+          <p class="v-explain" id="v-explain"></p>
+          <code class="v-url" id="v-url"></code>
+        </div>
+        <div class="v-target" id="v-target"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="history">
+    <div class="section-head">
+      <div>
+        <h2>Scan history</h2>
+        <p>Links scanned in this browser. Select a row to replay its scan.</p>
+      </div>
+      <button class="linkbtn" id="clear" type="button">Clear history</button>
+    </div>
+    <div class="panel table-wrap">
+      <table class="history">
+        <thead><tr><th>URL</th><th>Verdict</th><th>Attack type</th><th>Imitates</th><th class="num">Risk</th><th>Scanned</th></tr></thead>
+        <tbody id="history-rows"></tbody>
+      </table>
+      <div class="empty" id="history-empty">No scans yet. Scan a link or try one of the sample links above.</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">A verdict is a risk estimate, not a guarantee. Never enter a password on a site you did not open yourself.</div>
+</footer>
+
+<script>
+const SAMPLES = [
+  { tag: "Homoglyph", url: "https://paypa1.com/signin", t: true },
+  { tag: "Cyrillic letters", url: "https://xn--80aa0cbo65f.com/account", t: true },
+  { tag: "Missing letter", url: "http://maybnk2u.com.my/login", t: true },
+  { tag: "Swapped letters", url: "https://paypla.com/verify", t: true },
+  { tag: "Hidden destination", url: "https://paypal.com@help-billing.io/login", t: true },
+  { tag: "Legitimate", url: "https://www.maybank2u.com.my/home", t: false },
+];
+const ICONS = {
+  threat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5 1.5 21h21zm-1 6.5h2v6h-2zm0 8h2v2h-2z"/></svg>',
+  clear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.8-4.8 1.4 1.4z"/></svg>',
+  caution: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v7h-2zm0 9h2v2h-2z"/></svg>',
+  info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+};
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem("phishguard-history") || "[]"); } catch { return []; } },
+  set(v) { try { localStorage.setItem("phishguard-history", JSON.stringify(v)); } catch {} },
+};
+
+/* ---------- hero: live threat-map background ---------- */
+(function network() {
+  const c = $("net"), ctx = c.getContext("2d"), G = 44;
+  let w, h, packets = [], visible = true;
+  function size() {
+    const r = c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    w = r.width; h = r.height; c.width = w * d; c.height = h * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  function spawn() {
+    const horiz = Math.random() < 0.5, threat = Math.random() < 0.18;
+    const lane = Math.floor(Math.random() * ((horiz ? h : w) / G)) * G + G / 2;
+    return { horiz, lane, pos: -40, speed: 0.6 + Math.random() * 1.6, threat, len: 30 + Math.random() * 60 };
+  }
+  function frame() {
+    if (!visible) return requestAnimationFrame(frame);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "rgba(62,197,255,0.16)";
+    for (let x = G / 2; x < w; x += G) for (let y = G / 2; y < h; y += G) ctx.fillRect(x - 1, y - 1, 2, 2);
+    for (const p of packets) {
+      p.pos += p.speed;
+      const col = p.threat ? "255,77,94" : "62,197,255";
+      const g = p.horiz ? ctx.createLinearGradient(p.pos - p.len, 0, p.pos, 0) : ctx.createLinearGradient(0, p.pos - p.len, 0, p.pos);
+      g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(1, `rgba(${col},${p.threat ? 0.85 : 0.55})`);
+      ctx.strokeStyle = g; ctx.lineWidth = p.threat ? 2 : 1.4; ctx.beginPath();
+      if (p.horiz) { ctx.moveTo(p.pos - p.len, p.lane); ctx.lineTo(p.pos, p.lane); } else { ctx.moveTo(p.lane, p.pos - p.len); ctx.lineTo(p.lane, p.pos); }
+      ctx.stroke();
+      ctx.fillStyle = `rgba(${col},0.95)`;
+      ctx.beginPath(); p.horiz ? ctx.arc(p.pos, p.lane, 2.2, 0, 7) : ctx.arc(p.lane, p.pos, 2.2, 0, 7); ctx.fill();
+    }
+    packets = packets.filter((p) => p.pos - p.len < (p.horiz ? w : h));
+    while (packets.length < Math.max(14, w / 60)) packets.push(spawn());
+    if (!REDUCED) requestAnimationFrame(frame);
+  }
+  size(); addEventListener("resize", size);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(c);
+  for (let i = 0; i < 18; i++) { const p = spawn(); p.pos = Math.random() * 900; packets.push(p); }
+  frame();
+})();
+
+/* ---------- controls ---------- */
+SAMPLES.forEach((s) => {
+  const b = el("button", null, "sample"); b.type = "button";
+  b.append(el("b", s.tag, s.t ? "t" : "c"), el("code", s.url));
+  b.onclick = () => { $("url").value = s.url; scan(s.url, { record: true, animate: true }); };
+  $("samples").append(b);
+});
+$("form").onsubmit = (e) => { e.preventDefault(); if (!$("go").disabled) scan($("url").value, { record: true, animate: true }); };
+addEventListener("keydown", (e) => {
+  if (e.key === "/" && document.activeElement !== $("url")) { e.preventDefault(); $("url").focus(); $("url").select(); }
+});
+
+
+function setStatus(online) {
+  $("status").classList.toggle("off", !online);
+  $("status").lastElementChild.textContent = online ? "Engine online" : "Engine offline";
+}
+
+/* ---------- scan stage ---------- */
+const CHECKS = [
+  { t: "Parse URL structure", ms: 650, d: (d) => `Real domain ${d.registered}` + (d.subdomain ? ` · subdomain ${d.subdomain}` : "") },
+  { t: "Compare with protected brands", ms: 900, flag: (d) => !!d.finding,
+    d: (d) => d.finding ? `Imitates ${d.finding.target} (${d.finding.technique})` : "No look-alike of a protected brand" },
+  { t: "Check known and abused sites", ms: 600, flag: (d) => d.shared_platform,
+    d: (d) => d.decided_by === "known legitimate domain" ? "Known legitimate site" : d.shared_platform ? `${d.host} is an abused shared platform` : "Not on the known-site list" },
+  { t: "Score with URL pattern model", ms: 750, flag: (d) => d.verdict === "phishing",
+    d: (d) => `Risk ${Math.round(d.phishing_probability * 100)}/100 · ${d.verdict}` },
+];
+
+function flaggedIndexes(url, d) {
+  const out = new Set(), f = d.forensics;
+  if (f) {
+    let at = url.indexOf(f.fake), k = 0;
+    if (at >= 0) {
+      f.cells.forEach((c) => { if (c.f) { if (c.op !== "same") out.add(at + k); k++; } });
+    } else if (d.is_idn) {
+      const ascii = d.host.split(".")[0], a = url.indexOf(ascii);
+      if (a >= 0) for (let i = 0; i < ascii.length; i++) out.add(a + i);
+    }
+  }
+  if (d.userinfo) { const a = url.indexOf(d.userinfo); if (a >= 0) for (let i = 0; i <= d.userinfo.length; i++) out.add(a + i); }
+  return out;
+}
+
+function logLine(parts) {
+  const log = $("log"); log.querySelector(".caret")?.remove();
+  parts.forEach(([text, cls]) => log.append(cls ? el("span", text, cls) : document.createTextNode(text)));
+  log.append("\n", el("span", null, "caret"));
+  log.scrollTop = log.scrollHeight;
+}
+
+async function sweep(url, flagged, ms) {
+  const spans = [...$("strip").children], step = Math.max(8, ms / spans.length);
+  for (let i = 0; i < spans.length; i++) {
+    spans[i - 1]?.classList.remove("cur");
+    spans[i].classList.add("seen", flagged.has(i) ? "hit" : "cur");
+    if (flagged.has(i)) $("blip").classList.add("on");
+    await wait(REDUCED ? 0 : step);
+  }
+  spans.at(-1)?.classList.remove("cur");
+}
+
+async function runStage(url, request) {
+  const t0 = performance.now(), ts = () => `[${((performance.now() - t0) / 1000).toFixed(3)}] `;
+  $("strip").replaceChildren(...[...url].map((ch) => el("span", ch)));
+  $("log").replaceChildren(); $("blip").classList.remove("on");
+  $("stage-bar").style.width = "0%"; $("stage-pct").textContent = "0%";
+  const rows = CHECKS.map((c) => {
+    const li = el("li"), body = el("div");
+    body.append(el("span", c.t, "t"), el("span", "Queued", "d"));
+    li.append(el("span", null, "ic"), body, el("span", "", "ms"));
+    $("checks").append(li);
+    return li;
+  });
+  $("checks").replaceChildren(...rows);
+  $("result").hidden = true; $("stage").hidden = false;
+  $("report-sub").textContent = "Analysing…";
+  $("report").scrollIntoView({ block: "start" });
+  logLine([[ts(), "ts"], ["scan ", "k"], [url]]);
+
+  const data = await request;
+  const flagged = flaggedIndexes(url, data);
+  for (let i = 0; i < rows.length; i++) {
+    const li = rows[i], start = performance.now();
+    li.className = "run"; li.querySelector(".d").textContent = "Running";
+    if (i === 0) await sweep(url, flagged, REDUCED ? 0 : CHECKS[0].ms + CHECKS[1].ms - 200);
+    else if (i !== 1) await wait(REDUCED ? 0 : CHECKS[i].ms);
+    else await wait(REDUCED ? 0 : 200);
+    const flag = CHECKS[i].flag?.(data);
+    li.className = "done" + (flag ? " flag" : "");
+    li.querySelector(".d").textContent = CHECKS[i].d(data);
+    li.querySelector(".ms").textContent = Math.round(performance.now() - start) + " ms";
+    logLine([[ts(), "ts"], [CHECKS[i].t.toLowerCase().padEnd(30)], [flag ? "FLAG  " : "ok    ", flag ? "bad" : "ok"], [CHECKS[i].d(data)]]);
+    const p = Math.round(((i + 1) / rows.length) * 100);
+    $("stage-bar").style.width = p + "%"; $("stage-pct").textContent = p + "%";
+  }
+  logLine([[ts(), "ts"], ["verdict ", "k"], [data.verdict.toUpperCase(), data.verdict === "phishing" ? "bad" : "ok"], [` · engine time ${data.server_ms ?? "–"} ms`]]);
+  await wait(REDUCED ? 0 : 700);
+  $("stage").hidden = true;
+  return data;
+}
+
+async function scan(url, { record = false, animate = false } = {}) {
+  $("error").textContent = "";
+  url = url.trim();
+  if (!url) { $("error").textContent = "Paste a link to scan, for example https://example.com/login."; return; }
+  const go = $("go"); go.disabled = true; go.innerHTML = '<span class="spin"></span>Scanning';
+  const sent = performance.now();
+  const request = fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) })
+    .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "The scan failed. Try again."); d.server_ms = Math.round(performance.now() - sent); return d; });
+  try {
+    const d = animate ? await runStage(url, request) : await request;
+    const result = $("result");
+    result.hidden = false; result.classList.remove("reveal");
+    render(d, animate);
+    if (animate) { void result.offsetWidth; result.classList.add("reveal"); alarm(severity(d)); }
+    setStatus(true);
+    if (record) remember(d);
+  } catch (err) {
+    $("stage").hidden = true; $("result").hidden = false;
+    const offline = err.message === "Failed to fetch";
+    if (offline) setStatus(false);
+    $("error").textContent = offline ? "PhishGuard's engine is not reachable. Check that app.py is running." : err.message;
+    $("scan").scrollIntoView({ block: "start" });
+  } finally {
+    go.disabled = false; go.textContent = "Scan";
+  }
+}
+
+function alarm(sev) {
+  if (REDUCED || sev === "caution") return;
+  const a = $("alarm");
+  a.style.setProperty("--alarm", sev === "threat" ? "rgba(255,77,94,0.55)" : "rgba(61,220,151,0.28)");
+  a.classList.remove("go"); void a.offsetWidth; a.classList.add("go");
+}
+
+/* ---------- report ---------- */
+function severity(d) {
+  if (d.verdict === "phishing") return "threat";
+  return d.phishing_probability >= 0.3 ? "caution" : "clear";
+}
+
+function render(d, live) {
+  $("report-sub").textContent = live ? "Result for the link you scanned." : "Example report for a sample link. Scan your own link above.";
+  const sev = severity(d), score = Math.round(d.phishing_probability * 100);
+  $("verdict").className = "panel verdict " + sev;
+
+  const st = $("v-state"); st.innerHTML = ICONS[sev];
+  st.append(document.createTextNode(sev === "threat" ? "Phishing detected" : sev === "caution" ? "Proceed with care" : "No phishing found"));
+  const chips = $("v-chips"); chips.replaceChildren();
+  if (d.verdict === "phishing") chips.append(el("span", d.category_label, "chip sev"));
+  if (d.finding && !d.category_label.toLowerCase().includes(d.finding.technique)) chips.append(el("span", d.finding.technique, "chip"));
+  if (d.is_idn) chips.append(el("span", "International characters", "chip"));
+  if (d.shared_platform) chips.append(el("span", "Shared platform", "chip"));
+  if (!chips.children.length) chips.append(el("span", "Legitimate", "chip sev"));
+
+  let text = d.finding ? d.finding.explanation
+    : d.verdict === "phishing" ? "This link imitates no protected brand, but its structure matches known phishing links."
+    : d.decided_by === "known legitimate domain" ? "This is a known legitimate site."
+    : "No brand imitation found and the link's structure looks normal. Unknown sites still deserve care.";
+  if (d.shared_platform && !d.finding) text += ` ${d.host} lets anyone publish pages or short links and has carried phishing before, so the site name alone proves nothing.`;
+  $("v-explain").textContent = text;
+  $("v-url").textContent = d.url;
+
+  const tgt = $("v-target"); tgt.replaceChildren();
+  if (d.finding) {
+    tgt.append(el("span", "Impersonating", "label"), el("div", d.finding.target, "who threat-c"),
+               el("span", `The link is registered as ${d.registered}, which does not belong to ${d.finding.target}.`, "sub"));
+  } else {
+    tgt.append(el("span", "Site owner", "label"), el("div", d.registered, "who"),
+               el("span", d.decided_by === "known legitimate domain" ? "On the known legitimate list." : "Not impersonating a protected brand.", "sub"));
+  }
+  tgt.append(el("span", `Decided by ${d.decided_by}` + (d.server_ms ? ` · ${d.server_ms} ms` : ""), "ms"));
+  gauge(score, live);
+}
+
+function gauge(score, animate) {
+  const v = $("g-value"), n = $("g-needle"), num = $("g-num");
+  const set = (s) => { v.style.strokeDashoffset = 100 - s; n.style.transform = `rotate(${-90 + s * 1.8}deg)`; };
+  if (!animate || REDUCED) { set(score); num.textContent = score; return; }
+  v.style.transition = n.style.transition = "none"; set(0); num.textContent = "0";
+  void v.getBoundingClientRect();
+  v.style.transition = n.style.transition = "";
+  requestAnimationFrame(() => set(score));
+  const t0 = performance.now();
+  (function count(t) {
+    const k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
+    num.textContent = Math.round(score * e);
+    if (k < 1) requestAnimationFrame(count);
+  })(t0);
+}
+
+/* ---------- history ---------- */
+const SEV_COLOR = { threat: "var(--threat)", caution: "var(--caution)", clear: "var(--clear)" };
+
+function remember(d) {
+  const item = { url: d.url, sev: severity(d), category: d.category_label, verdict: d.verdict,
+                 technique: d.finding ? d.finding.technique : "", target: d.finding ? d.finding.target : "",
+                 score: Math.round(d.phishing_probability * 100), at: Date.now() };
+  store.set([item, ...store.get().filter((x) => x.url !== d.url)].slice(0, 15));
+  drawHistory(true);
+}
+
+function ago(t) {
+  const s = Math.round((Date.now() - t) / 1000);
+  if (!t || s < 0) return "–";
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+function drawHistory(fresh) {
+  const h = store.get(), tb = $("history-rows"); tb.replaceChildren();
+  $("history-empty").hidden = h.length > 0;
+  $("clear").hidden = h.length === 0;
+  h.forEach((x, i) => {
+    const tr = el("tr"); tr.tabIndex = 0;
+    if (fresh && i === 0) tr.className = "new";
+    const u = el("td"); u.append(el("code", x.url));
+    const v = el("td"); v.append(el("span", x.sev === "threat" ? "Phishing" : x.sev === "caution" ? "Caution" : "Legitimate", "pill " + x.sev));
+    const r = el("td", null, "num"), risk = el("span", null, "risk"), track = el("i"), fill = el("b");
+    fill.style.width = x.score + "%"; risk.style.setProperty("--c", SEV_COLOR[x.sev]);
+    track.append(fill); risk.append(track, document.createTextNode(String(x.score))); r.append(risk);
+    tr.append(u, v, el("td", x.verdict === "phishing" ? (x.technique ? `${x.category} · ${x.technique}` : x.category) : "–"),
+              el("td", x.target || "–"), r, el("td", ago(x.at), "when"));
+    const open = () => { $("url").value = x.url; scan(x.url, { record: true, animate: true }); };
+    tr.onclick = open; tr.onkeydown = (e) => { if (e.key === "Enter") open(); };
+    tb.append(tr);
+  });
+}
+$("clear").onclick = () => { store.set([]); drawHistory(); };
+setInterval(() => { if (store.get().length) drawHistory(); }, 60000);  // keep "min ago" current
+
+drawHistory();
+scan(SAMPLES[0].url);
+</script>
+</body>
+</html>

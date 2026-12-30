@@ -1,0 +1,58 @@
+{
+  "train_rows": 274942,
+  "test_rows": 58769,
+  "weak_threshold": 0.5,
+  "train_counts": {
+    "legitimate": 165100,
+    "character_insertion": 5831,
+    "typosquatting": 8908,
+    "domain_spoofing": 11312,
+    "homoglyph": 2263,
+    "character_deletion": 1985,
+    "real_phishing": 79543
+  },
+  "test_accuracy_by_source": {
+    "real": 0.9549,
+    "urlphish2026": 0.935
+  },
+  "model_only": {
+    "binary_accuracy": 0.8769,
+    "binary_f1": 0.8372,
+    "detection_rate": {
+      "character_deletion": 0.2626,
+      "character_insertion": 0.291,
+      "domain_spoofing": 0.5987,
+      "homoglyph": 0.9422,
+      "legitimate": 0.9269,
+      "real_phishing": 0.9494,
+      "typosquatting": 0.2575
+    },
+    "attack_type_accuracy": {
+      "character_deletion": 0.1096,
+      "character_insertion": 0.203,
+      "domain_spoofing": 0.5578,
+      "homoglyph": 0.9382,
+      "typosquatting": 0.1723
+    }
+  },
+  "phishguard": {
+    "binary_accuracy": 0.8975,
+    "binary_f1": 0.8784,
+    "detection_rate": {
+      "character_deletion": 0.9658,
+      "character_insertion": 0.9414,
+      "domain_spoofing": 0.8259,
+      "homoglyph": 0.9661,
+      "legitimate": 0.8721,
+      "real_phishing": 0.9495,
+      "typosquatting": 0.9517
+    },
+    "attack_type_accuracy": {
+      "character_deletion": 0.9155,
+      "character_insertion": 0.8759,
+      "domain_spoofing": 0.6238,
+      "homoglyph": 0.9223,
+      "typosquatting": 0.8103
+    }
+  }
+}
