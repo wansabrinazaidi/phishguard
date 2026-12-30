@@ -12,6 +12,16 @@ How it decides:
 The website only reads the text of the URL; it never visits the link. A "legitimate" result is not a
 guarantee that a site is safe.
 
+## Live site (GitHub Pages)
+
+**https://wansabrinazaidi.github.io/phishguard/**
+
+The `docs/` folder is a static version that runs entirely in the browser: `docs/engine.js` is a
+line-by-line JavaScript port of `analyzer.py` and `engine.py`, and `docs/data/` holds the same model
+exported by `tools/export_web.py`. On 5,974 test URLs it gives the same verdict, attack type, brand and
+explanation as the Python app (largest score difference 0.0001); check with `tools/parity_reference.py`
+and `node tools/parity_test.js`.
+
 ## Run locally
 
 ```bash
