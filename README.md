@@ -22,10 +22,6 @@ exported by `tools/export_web.py`. On 5,974 test URLs it gives the same verdict,
 explanation as the Python app (largest score difference 0.0001); check with `tools/parity_reference.py`
 and `node tools/parity_test.js`.
 
-**Exhibition game:** https://wansabrinazaidi.github.io/phishguard/game/ (`docs/game/index.html`).
-"Spot the Legitimate URL" shows seven scam messages, each with a real and a phishing link, and keeps a
-leaderboard in the browser of the device it is played on.
-
 ## Run locally
 
 ```bash
